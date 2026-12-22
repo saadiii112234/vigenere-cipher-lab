@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Saad Software Engineer — Vigenère Cipher Lab</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-title { font-weight: 700; font-size: 1.05rem; }
+    .brand-sub { font-size: 0.8rem; color: var(--muted); }
+    main {
+      max-width: 900px;
+      margin: 24px auto;
+      padding: 0 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 80px; resize: vertical; font-family: monospace; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+    }
+    button.secondary { background: var(--accent-soft); color: var(--accent); }
+    .meta {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-family: monospace;
+      background: #f1f5f9;
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: center; }
+    .error { color: #b91c1c; font-size: 0.88rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+      <polygon points="18,2 33,10 33,26 18,34 3,26 3,10" fill="#4f46e5" />
+      <text x="18" y="23" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700">S</text>
+    </svg>
+    <div>
+      <div class="brand-title">Saad Software Engineer</div>
+      <div class="brand-sub">InfoSec Project • Vigenère Cipher Lab</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="grid">
+        <div>
+          <label for="keyInput">Key (sirf A–Z letters rakhe jayenge)</label>
+          <input id="keyInput" value="LEMON" />
+        </div>
+        <div>
+          <label for="modeSelect">Mode</label>
+          <select id="modeSelect">
+            <option value="encrypt">Encrypt: C = (P + K) mod 26</option>
+            <option value="decrypt">Decrypt: P = (C − K) mod 26</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label for="textInput">Input Text (spaces, numbers & symbols automatically hat jayenge)</label>
+        <textarea id="textInput">ATTACK AT DAWN! 123</textarea>
+      </div>
+
+      <div class="actions">
+        <button id="runBtn" type="button">Run Cipher</button>
+        <button id="swapBtn" class="secondary" type="button">Send Output to Input (Swap Mode)</button>
+        <button id="copyBtn" class="secondary" type="button">Copy Output</button>
+      </div>
+      <div id="errorBox" class="error"></div>
+    </section>
+
+    <section class="card">
+      <label for="outputBox">Output</label>
+      <textarea id="outputBox" readonly></textarea>
+      <div id="metaInfo" class="meta"></div>
+    </section>
+
+    <section class="card">
+      <label>Step-by-Step Calculation Table (A=0 ... Z=25)</label>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>In Letter</th>
+              <th>Num</th>
+              <th>Key Letter</th>
+              <th>K</th>
+              <th>Calculation</th>
+              <th>Final Num</th>
+              <th>Out Letter</th>
+            </tr>
+          </thead>
+          <tbody id="stepsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function onlyLettersUpper(str) {
+      return (str || "").replace(/[^A-Za-z]/g, "").toUpperCase();
+    }
+
+    function repeatKeyToLength(key, targetLength) {
+      let repeated = "";
+      for (let i = 0; i < targetLength; i++) {
+        repeated += key[i % key.length];
+      }
+      return repeated;
+    }
+
+    function runVigenereExact(rawText, rawKey, encrypt) {
+      const cleanText = onlyLettersUpper(rawText);
+      const cleanKey = onlyLettersUpper(rawKey);
+
+      if (!cleanKey.length) {
+        throw new Error("Key mein kam az kam aik letter (A–Z) hona chahiye.");
+      }
+      if (!cleanText.length) {
+        return { cleanText: "", repeatedKey: "", out: "", rows: [] };
+      }
+
+      const repeatedKey = repeatKeyToLength(cleanKey, cleanText.length);
+      let out = "";
+      const rows = [];
+
+      for (let i = 0; i < cleanText.length; i++) {
+        const inChar = cleanText[i];
+        const keyChar = repeatedKey[i];
+        const inNum = inChar.charCodeAt(0) - 65; // A=0 .. Z=25
+        const kNum = keyChar.charCodeAt(0) - 65;
+
+        let calcStr = "";
+        let finalNum = 0;
+
+        if (encrypt) {
+          const sum = inNum + kNum;
+          if (sum > 25) {
+            finalNum = sum - 26;
+            calcStr = `${inNum} + ${kNum} = ${sum} (>25 → −26)`;
+          } else {
+            finalNum = sum;
+            calcStr = `${inNum} + ${kNum} = ${sum}`;
+          }
+        } else {
+          const diff = inNum - kNum;
+          if (diff < 0) {
+            finalNum = diff + 26;
+            calcStr = `${inNum} − ${kNum} = ${diff} (<0 → +26)`;
+          } else {
+            finalNum = diff;
+            calcStr = `${inNum} − ${kNum} = ${diff}`;
+          }
+        }
+
+        const outChar = String.fromCharCode(finalNum + 65);
+        out += outChar;
+
+        rows.push({
+          idx: i + 1,
+          inChar,
+          inNum,
+          keyChar,
+          kNum,
+          calcStr,
+          finalNum,
+          outChar
+        });
+      }
+
+      return { cleanText, repeatedKey, out, rows };
+    }
+
+    const textInput = document.getElementById("textInput");
+    const keyInput = document.getElementById("keyInput");
+    const modeSelect = document.getElementById("modeSelect");
+    const outputBox = document.getElementById("outputBox");
+    const metaInfo = document.getElementById("metaInfo");
+    const stepsBody = document.getElementById("stepsBody");
+    const errorBox = document.getElementById("errorBox");
+
+    function render() {
+      errorBox.textContent = "";
+      try {
+        const encrypt = modeSelect.value === "encrypt";
+        const { cleanText, repeatedKey, out, rows } = runVigenereExact(
+          textInput.value,
+          keyInput.value,
+          encrypt
+        );
+        outputBox.value = out;
+        metaInfo.textContent = `Clean Input: ${cleanText || "-"}   |   Repeated Key: ${repeatedKey || "-"}`;
+        stepsBody.innerHTML = rows
+          .map(
+            (r) => `
+            <tr>
+              <td>${r.idx}</td>
+              <td><b>${r.inChar}</b></td>
+              <td>${r.inNum}</td>
+              <td><b>${r.keyChar}</b></td>
+              <td>${r.kNum}</td>
+              <td>${r.calcStr}</td>
+              <td>${r.finalNum}</td>
+              <td><b>${r.outChar}</b></td>
+            </tr>`
+          )
+          .join("");
+      } catch (err) {
+        outputBox.value = "";
+        metaInfo.textContent = "";
+        stepsBody.innerHTML = "";
+        errorBox.textContent = err.message;
+      }
+    }
+
+    textInput.addEventListener("input", render);
+    keyInput.addEventListener("input", render);
+    modeSelect.addEventListener("change", render);
+    document.getElementById("runBtn").addEventListener("click", render);
+
+    document.getElementById("swapBtn").addEventListener("click", () => {
+      textInput.value = outputBox.value;
+      modeSelect.value = modeSelect.value === "encrypt" ? "decrypt" : "encrypt";
+      render();
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", () => {
+      if (!outputBox.value) return;
+      navigator.clipboard.writeText(outputBox.value);
+    });
+
+    render();
+  </script>
+</body>
+</html>
